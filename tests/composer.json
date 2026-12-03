@@ -1,0 +1,9 @@
+{
+    "name": "s3store/tests",
+    "description": "Client compatibility tests. Not needed on the server.",
+    "require": {
+        "aws/aws-sdk-php": "^3.300",
+        "league/flysystem-aws-s3-v3": "^3.0"
+    },
+    "config": { "vendor-dir": "vendor" }
+}

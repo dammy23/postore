@@ -1,0 +1,41 @@
+name: s3store-test
+services:
+  php:
+    build: { context: ., dockerfile: php.Dockerfile, args: { PHP: "8.2" } }
+    environment:
+      S3S_CONFIG: /app/tests/docker/config.php
+    volumes:
+      - ../..:/app
+      - data:/data
+    command: sh -c "chown -R www-data:www-data /data && php-fpm"
+  # Same code against MariaDB (port 8092) and MySQL 8 (port 8093).
+  php-mariadb:
+    build: { context: ., dockerfile: php.Dockerfile, args: { PHP: "8.2" } }
+    environment: { S3S_CONFIG: /app/tests/docker/config.mysql.php, DB_HOST: mariadb }
+    volumes: ["../..:/app", "data-mariadb:/data-mysql"]
+    command: sh -c "chown -R www-data:www-data /data-mysql && php-fpm"
+    depends_on: [mariadb]
+  php-mysql:
+    build: { context: ., dockerfile: php.Dockerfile, args: { PHP: "8.2" } }
+    environment: { S3S_CONFIG: /app/tests/docker/config.mysql.php, DB_HOST: mysql }
+    volumes: ["../..:/app", "data-mysql:/data-mysql"]
+    command: sh -c "chown -R www-data:www-data /data-mysql && php-fpm"
+    depends_on: [mysql]
+  mariadb:
+    image: mariadb:10.6
+    environment: { MARIADB_DATABASE: s3store, MARIADB_USER: s3user, MARIADB_PASSWORD: s3pass, MARIADB_ROOT_PASSWORD: root }
+  mysql:
+    image: mysql:8.0
+    environment: { MYSQL_DATABASE: s3store, MYSQL_USER: s3user, MYSQL_PASSWORD: s3pass, MYSQL_ROOT_PASSWORD: root }
+  web:
+    image: httpd:2.4
+    depends_on: [php, php-mariadb, php-mysql]
+    ports: ["8089:80", "8091:81", "8092:82", "8093:83"]
+    volumes:
+      - ../..:/app
+      - ./site-s3:/srv/site/s3
+      - ./httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+volumes:
+  data:
+  data-mariadb:
+  data-mysql:

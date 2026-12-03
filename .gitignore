@@ -1,0 +1,10 @@
+/config.php
+/storage/*
+!/storage/.htaccess
+/tests/vendor/
+/tests/work/
+/s3store.key
+/s3store.key.bak-*
+/tests/docker/s3store.key
+/tests/docker/s3store.key.bak-*
+*.key.tmp*

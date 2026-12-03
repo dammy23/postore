@@ -1,0 +1,37 @@
+# PHP S3 Store: send every request to index.php.
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+# Without this, a request for the folder itself (e.g. /s3) is redirected to /s3/.
+<IfModule mod_dir.c>
+    DirectorySlash Off
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Also rewrite the folder URL itself (e.g. /s3 with no trailing slash).
+    RewriteOptions AllowNoSlash
+
+    # PHP under CGI/FastCGI/PHP-FPM does not see the Authorization header
+    # unless it is passed through explicitly.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    RewriteRule ^index\.php$ - [L]
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+<IfModule mod_env.c>
+    # Compression would break Content-Length and byte ranges for objects.
+    SetEnv no-gzip 1
+    # Apache 2.4.59+ drops the Content-Length that PHP-FPM sends unless told
+    # to trust it. S3 clients need it, especially on HEAD requests.
+    SetEnv ap_trust_cgilike_cl 1
+    # Uploads sent with chunked transfer encoding reach PHP-FPM empty unless
+    # Apache buffers them and adds a Content-Length.
+    SetEnv proxy-sendcl 1
+</IfModule>
