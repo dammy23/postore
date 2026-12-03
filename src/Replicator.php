@@ -116,6 +116,45 @@ final class Replicator
 
     // -------------------------------------------------------------- worker
 
+    /**
+     * Queues the current objects of $bucket under $prefix for the replication rules that match
+     * them, a page at a time with each page in one transaction. SSE-C objects are skipped: the
+     * server cannot read them without the client's key.
+     * @return array{0:int,1:int} entries queued, SSE-C objects skipped
+     */
+    public static function queueExisting(Store $store, string $bucket, array $rules, string $prefix = ''): array
+    {
+        $n = $skipped = 0;
+        $where = 'bucket = ? AND object_key >= ? AND object_key < ?';
+        foreach ($store->db->pages('objects', ['bucket', 'object_key'], 'object_key, version_id, tags, ssec_md5', $where, [$bucket, $prefix, $prefix . "\xFF"]) as $page) {
+            [$queued, $ssec] = $store->db->tx(function () use ($store, $page, $rules, $bucket): array {
+                $queued = $ssec = 0;
+                foreach ($page as $o) {
+                    if ((string) $o['ssec_md5'] !== '') {
+                        $ssec++;
+                        continue;
+                    }
+                    $targets = [];
+                    foreach ($rules as $r) {
+                        if (str_starts_with($o['object_key'], (string) ($r['prefix'] ?? ''))
+                            && (empty($r['tags']) || Tags::match($r['tags'], Tags::decode($o['tags'])))) {
+                            $targets[$r['target']] = true;
+                        }
+                    }
+                    foreach (array_keys($targets) as $t) {
+                        $store->db->run('INSERT INTO repl_queue (bucket, object_key, version_id, target, attempts, next_at, last_error, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)',
+                            [$bucket, $o['object_key'], $o['version_id'], $t, '', time()]);
+                        $queued++;
+                    }
+                }
+                return [$queued, $ssec];
+            });
+            $n += $queued;
+            $skipped += $ssec;
+        }
+        return [$n, $skipped];
+    }
+
     public static function pending(Store $store): bool
     {
         return (bool) $store->db->one('SELECT 1 FROM repl_queue WHERE next_at <= ? LIMIT 1', [time()]);
