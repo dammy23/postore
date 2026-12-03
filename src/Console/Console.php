@@ -1063,15 +1063,15 @@ HTML, 'is-danger');
         $cfg['rules'][] = ['id' => 'rule-' . bin2hex(random_bytes(4)), 'status' => 'Enabled', 'priority' => count($cfg['rules']) + 1,
             'prefix' => $this->post('prefix'), 'target' => $t['id'], 'delete_marker' => $this->post('deletes') === '1'];
         $this->store->setBucketSetting($bucket, 'replication', (string) json_encode($cfg));
-        $n = 0;
+        $msg = 'Replication added.';
         if ($this->post('existing') === '1') {
-            foreach ($this->store->db->all('SELECT object_key, version_id FROM objects WHERE bucket = ? AND object_key >= ? AND object_key < ?', [$bucket, $this->post('prefix'), $this->post('prefix') . "\xFF"]) as $o) {
-                $this->store->db->run('INSERT INTO repl_queue (bucket, object_key, version_id, target, attempts, next_at, last_error, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)',
-                    [$bucket, $o['object_key'], $o['version_id'], $t['id'], '', time()]);
-                $n++;
-            }
+            @set_time_limit(0);
+            $rule = end($cfg['rules']);
+            [$n, $skipped] = Replicator::queueExisting($this->store, $bucket, [$rule], (string) $rule['prefix']);
+            $msg .= ' ' . self::plural($n, 'existing object') . ' queued.'
+                . ($skipped ? ' Skipped ' . self::plural($skipped, 'object') . ' stored with SSE-C (customer-provided keys), which the server cannot read.' : '');
         }
-        $this->flash('ok', 'Replication added.' . ($n ? " $n existing objects are queued." : ''));
+        $this->flash('ok', $msg);
         $this->settingsRedirect($bucket);
     }
 

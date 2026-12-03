@@ -689,7 +689,19 @@ $out = cli("batch:replicate $rb");
 check('batch:replicate skips SSE-C objects and says so', str_contains($out, 'Queued 1 object') && str_contains($out, 'Skipped 1 object') && $inQueue('sealed.bin') === 0, trim($out));
 cli("replicate:rule-delete $rb");
 cli("replicate:target-delete $rtid");
-check("the target's secret key is not in the audit log", !inAuditLog("rv-secret-$sfx"));
+// The console's "copy existing objects" option uses the same code: pages, SSE-C skipped.
+helper("sql-run \"DELETE FROM repl_queue WHERE bucket = ?\" $rb");
+$st = consolePost($endpoint, $session, '/settings/replication/add', ['b' => $rb, 'endpoint' => 'http://127.0.0.1:9', 'bucket' => 'nowhere',
+    'target_ak' => 'RVTEST2', 'target_sk' => "rv-secret2-$sfx", 'region' => '', 'prefix' => '', 'existing' => '1']);
+$page = consoleGet($endpoint, $session[0], '/settings?b=' . $rb);
+check('the console queues existing objects but skips SSE-C ones, and says so', $st === 303 && $inQueue('plain.txt') === 1 && $inQueue('sealed.bin') === 0
+    && str_contains($page, '1 existing object queued') && str_contains($page, 'Skipped 1 object'), "status $st, queued " . $inQueue('plain.txt') . '/' . $inQueue('sealed.bin'));
+cli("replicate:rule-delete $rb");
+foreach (json_decode(helper("sql \"SELECT id FROM replication_targets WHERE access_key = ?\" RVTEST2"), true) ?: [] as $row) {
+    cli('replicate:target-delete ' . $row['id']);
+}
+helper("sql-run \"DELETE FROM repl_queue WHERE bucket = ?\" $rb");
+check("the target's secret key is not in the audit log", !inAuditLog("rv-secret-$sfx") && !inAuditLog("rv-secret2-$sfx"));
 
 // ------------------------------------------------------- keys and deleting buckets
 echo "Object keys and deleting buckets\n";

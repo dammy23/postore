@@ -105,45 +105,6 @@ function store(): Store
     return new Store(s3s_config()['data_dir'], s3s_config());
 }
 
-/**
- * Queues the current objects of $bucket under $prefix for the replication rules that match
- * them, a page at a time with each page in one transaction. SSE-C objects are skipped: the
- * server cannot read them without the client's key.
- * @return array{0:int,1:int} entries queued, SSE-C objects skipped
- */
-function queueExisting(Store $store, string $bucket, array $rules, string $prefix = ''): array
-{
-    $n = $skipped = 0;
-    $where = 'bucket = ? AND object_key >= ? AND object_key < ?';
-    foreach ($store->db->pages('objects', ['bucket', 'object_key'], 'object_key, version_id, tags, ssec_md5', $where, [$bucket, $prefix, $prefix . "\xFF"]) as $page) {
-        [$queued, $ssec] = $store->db->tx(function () use ($store, $page, $rules, $bucket): array {
-            $queued = $ssec = 0;
-            foreach ($page as $o) {
-                if ((string) $o['ssec_md5'] !== '') {
-                    $ssec++;
-                    continue;
-                }
-                $targets = [];
-                foreach ($rules as $r) {
-                    if (str_starts_with($o['object_key'], (string) ($r['prefix'] ?? ''))
-                        && (empty($r['tags']) || \S3Store\Tags::match($r['tags'], \S3Store\Tags::decode($o['tags'])))) {
-                        $targets[$r['target']] = true;
-                    }
-                }
-                foreach (array_keys($targets) as $t) {
-                    $store->db->run('INSERT INTO repl_queue (bucket, object_key, version_id, target, attempts, next_at, last_error, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)',
-                        [$bucket, $o['object_key'], $o['version_id'], $t, '', time()]);
-                    $queued++;
-                }
-            }
-            return [$queued, $ssec];
-        });
-        $n += $queued;
-        $skipped += $ssec;
-    }
-    return [$n, $skipped];
-}
-
 function printKey(array $k): void
 {
     out('  Access key: ' . $k['access_key']);
@@ -332,7 +293,7 @@ switch ($cmd) {
         $store->setBucketSetting($bucket, 'replication', (string) json_encode($cfg));
         out("Replication on for $bucket. New uploads are queued; add a cron job running: php " . __FILE__ . ' replicate');
         if (isset($opts['existing'])) {
-            [$n, $skipped] = queueExisting($store, $bucket, [$rule], $rule['prefix']);
+            [$n, $skipped] = \S3Store\Replicator::queueExisting($store, $bucket, [$rule], $rule['prefix']);
             out("Queued $n existing objects." . ($skipped ? " Skipped $skipped stored with SSE-C (customer-provided keys), which the server cannot read." : ''));
         }
         break;
@@ -517,7 +478,7 @@ switch ($cmd) {
         $b = $store->bucket($bucket) ?? fail("No bucket $bucket.");
         $rules = $store->replicationRules($b) ?: fail("$bucket has no enabled replication rules.");
         $prefix = is_string($opts['prefix'] ?? null) ? $opts['prefix'] : '';
-        [$n, $skipped] = queueExisting($store, $bucket, $rules, $prefix);
+        [$n, $skipped] = \S3Store\Replicator::queueExisting($store, $bucket, $rules, $prefix);
         out("Queued $n object(s). They are sent by: php " . __FILE__ . ' replicate');
         if ($skipped > 0) {
             out("Skipped $skipped object(s) stored with SSE-C (customer-provided keys): the server cannot read them to copy them.");
