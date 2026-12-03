@@ -429,6 +429,7 @@
     var active = 0;
     var tray = null;
     var ui = {};
+    var stopped = false;
 
     function fmt(n) {
       var u = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
@@ -483,8 +484,9 @@
         if (!active && !queue.length) { removeTray(); return; }
         askConfirm('Stop the uploads? Files that have not finished are not saved.', 'Stop uploads', function (yes) {
           if (!yes) return;
+          stopped = true;
           queue.length = 0;
-          jobs.forEach(function (j) { if (j.xhr) j.xhr.abort(); });
+          jobs.forEach(function (j) { j.cancelled = true; if (j.xhr) j.xhr.abort(); });
           removeTray();
         });
       });
@@ -544,8 +546,10 @@
       var list = Array.prototype.slice.call(files || []);
       if (!list.length) return;
       buildTray();
-      // A new batch starts clean: earlier finished uploads no longer count, so an old
-      // failure does not stop the list from refreshing when this batch succeeds.
+      stopped = false;
+      // A new batch clears the uploads that finished. Earlier failures stay listed so
+      // they can be retried; while one is listed the page does not refresh by itself,
+      // and the tray offers "Refresh the list" instead.
       if (!active && !queue.length) {
         jobs.forEach(function (j) { if (j.status !== 'failed') j.item.remove(); });
         jobs = jobs.filter(function (j) { return j.status === 'failed'; });
@@ -620,6 +624,7 @@
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify({ bucket: zone.dataset.bucket, key: job.key })
       }).then(readJson).then(function (j) {
+        if (job.cancelled) throw new Error('Stopped.');
         if (job.file.size > j.max) throw new Error('Too large: the server takes up to ' + fmt(j.max) + ' per file.');
         var xhr = new XMLHttpRequest();
         job.xhr = xhr;
@@ -661,7 +666,7 @@
     });
 
     window.addEventListener('beforeunload', function (e) {
-      if (active || queue.length) { e.preventDefault(); e.returnValue = ''; }
+      if (!stopped && (active || queue.length)) { e.preventDefault(); e.returnValue = ''; }
     });
 
     // Drag and drop anywhere on the page, including whole folders.
@@ -707,7 +712,10 @@
           settle();
         }
       }
-      Array.prototype.forEach.call(items, function (it) { var en = it.webkitGetAsEntry && it.webkitGetAsEntry(); if (en) walk(en, ''); });
+      var entries = Array.prototype.map.call(items, function (it) { return it.webkitGetAsEntry && it.webkitGetAsEntry(); }).filter(Boolean);
+      // Some browsers give no entries (e.g. files from another app): upload the plain file list.
+      if (!entries.length) { addFiles(e.dataTransfer.files); return; }
+      entries.forEach(function (en) { walk(en, ''); });
     });
   });
 })();

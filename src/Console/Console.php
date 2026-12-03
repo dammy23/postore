@@ -415,14 +415,15 @@ HTML;
         foreach (array_slice($all, 0, 8) as $b) {
             $cur = $b['name'] === $current ? ' aria-current="page"' : '';
             $quick .= '<a class="nav-item sub" href="' . $this->link('/browse', ['b' => $b['name']]) . '"' . $cur . ' title="' . self::h($b['name']) . '">'
-                . Ui::icon('folder') . '<span>' . self::h($b['name']) . '</span></a>';
+                . Ui::icon('bucket') . '<span>' . self::h($b['name']) . '</span></a>';
         }
         if ($quick === '') {
             $quick = '<p class="nav-empty">No buckets yet.</p>';
         }
         $more = count($all) > 8 ? '<a href="' . $this->link('/buckets') . '">All ' . count($all) . '</a>' : '';
         $who = self::h((string) ($this->key['name'] ?? '') !== '' ? $this->key['name'] : 'Admin key');
-        $ak = self::h($this->key['access_key']);
+        // Shortened: the full ID is on the Access keys page; no need to show it on every screen.
+        $ak = self::h(substr($this->key['access_key'], 0, 4) . '…' . substr($this->key['access_key'], -4));
         $home = $this->link('/buckets');
         $logout = $this->link('/logout');
         $csrf = $this->csrfField();
@@ -1260,7 +1261,7 @@ HTML, 'is-danger');
         $where = $prefix === '' ? 'this bucket' : 'this folder';
         if ($rows === '') {
             $list = Ui::empty('upload', $prefix === '' ? 'This bucket is empty' : 'This folder is empty',
-                'Drag files or folders onto this page, or use <strong>Upload</strong>. Apps can also write here with any S3 client.');
+                '<span class="js-text">Drag files or folders onto this page, or use <strong>Upload</strong>. </span>Apps can write here with any S3 client.');
         } else {
             $list = <<<HTML
 <form id="bulk" method="post" action="$del" class="bulkbar" data-confirm="Delete the selected items? Folders are deleted with everything inside them.">
