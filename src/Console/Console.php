@@ -432,6 +432,7 @@ HTML;
         return <<<HTML
 <aside class="sidebar" id="sidebar" aria-label="Sidebar">
     <a class="brand" href="$home">$logo<span>Object Store</span></a>
+    <button type="button" class="btn btn-sm btn-ghost nav-close" data-nav-close>{$this->iconHtml('x')}Close menu</button>
     <nav class="nav-group" aria-label="Main">$nav</nav>
     <nav class="nav-group" aria-label="Buckets"><div class="nav-label"><span>BUCKETS</span>$more</div>$quick</nav>
     <div class="sidebar-foot">
@@ -779,7 +780,7 @@ HTML;
                 . '<form method="post" action="' . $lAction . '" data-confirm="Turn on object lock for ' . $hb . '? It cannot be turned off again.">' . $hidden
                 . '<input type="hidden" name="enable" value="1"><button class="btn">Turn on object lock</button></form></div>';
         } else {
-            $lockBody = '<div class="setting"><div class="setting-text"><strong>Off.</strong><span class="help">Object lock needs versioning. <a href="#versioning">Turn on versioning</a> first.</span></div></div>';
+            $lockBody = '<div class="setting"><div class="setting-text"><strong>Off.</strong><span class="help">Object lock needs versioning turned on first. <a href="#versioning">Go to Versioning</a>.</span></div></div>';
         }
         $lock = self::section('lock', 'lock', 'Object lock', 'Stop object versions from being deleted or overwritten for a set time.', $on($lockOn), $lockBody);
         $toc[] = ['lock', 'Object lock', $lockOn];
@@ -872,7 +873,7 @@ HTML;
   <label class="check"><input type="checkbox" name="existing" value="1"><span><strong>Copy existing objects</strong><span class="help">Queue the objects already in the bucket, not just new writes.</span></span></label>
   <div class="form-actions"><button class="btn btn-primary">Add replication</button></div>
 </form></details>
-HTML : '<p class="help">Replication needs versioning. <a href="#versioning">Turn on versioning</a> first.</p>';
+HTML : '<p class="help">Replication needs versioning turned on first. <a href="#versioning">Go to Versioning</a>.</p>';
         $replicationBody = ($rr !== '' ? '<ul class="rule-list">' . $rr . '</ul>' : '<p class="muted">Not replicating.</p>') . $rform
             . '<p class="help">Changes are queued and sent by a cron job running <code>php bin/s3store.php replicate</code> every minute. The target\'s keys are stored encrypted in the database.</p>';
         $replication = self::section('replication', 'refresh', 'Replication', 'Copy new objects to a bucket on another S3-compatible server, for backup or a second site.',
@@ -909,7 +910,7 @@ HTML : '<p class="help">Replication needs versioning. <a href="#versioning">Turn
   </div>
   <div class="form-actions"><button class="btn btn-primary">Add webhook</button></div>
 </form></details>
-<p class="help">Events are sent as JSON in the S3 event format by a cron job running <code>php bin/s3store.php notify</code> every minute, and straight after each request on PHP-FPM or LiteSpeed. A failed delivery is retried with growing delays for about 13 hours, and later events for the same webhook wait their turn, so each webhook gets events in order.</p>
+<p class="help">Events are sent as JSON in the S3 event format by a cron job running <code>php bin/s3store.php notify</code> every minute, and straight after each request on PHP-FPM or LiteSpeed. A failed delivery is retried with growing delays for about 13 hours. Later events for the same webhook wait their turn, so each webhook gets events in order.</p>
 HTML;
         $notifications = self::section('events', 'webhook', 'Event notifications', 'Call a webhook when objects are created, removed or downloaded.',
             $ncfg['rules'] ? Ui::pill(count($ncfg['rules']) . ' webhook' . (count($ncfg['rules']) === 1 ? '' : 's'), 'accent') : Ui::pill('None'), $notificationsBody);
@@ -947,7 +948,7 @@ HTML, 'is-danger');
 
         $tocHtml = '';
         foreach ($toc as [$id, $label, $active]) {
-            $tocHtml .= '<a href="#' . $id . '"><span>' . $label . '</span>' . ($active ? '<span class="dot-on" title="On"></span>' : '') . '</a>';
+            $tocHtml .= '<a href="#' . $id . '"><span>' . $label . '</span>' . ($active ? '<span class="dot-on" title="On"><span class="sr-only">(on)</span></span>' : '') . '</a>';
         }
         $tocHtml .= '<a href="#danger" class="is-danger">Delete bucket</a>';
         $body = $this->bucketHeader($b, 'settings')
@@ -1266,7 +1267,7 @@ HTML, 'is-danger');
             $list = <<<HTML
 <form id="bulk" method="post" action="$del" class="bulkbar" data-confirm="Delete the selected items? Folders are deleted with everything inside them.">
   $csrf<input type="hidden" name="b" value="$hb">
-  <span class="bulk-count" data-bulk-count>Delete the items you tick</span>
+  <span class="bulk-count" data-bulk-count role="status">Delete the items you tick</span>
   <button type="button" class="btn btn-sm btn-ghost js-only" data-bulk-clear>Clear selection</button>
   <button class="btn btn-sm btn-danger">{$this->iconHtml('trash')}Delete selected</button>
 </form>
@@ -1280,7 +1281,7 @@ HTML;
         }
         $presign = $this->link('/api/presign-upload');
         $mkdir = $this->link('/browse/mkdir');
-        $uploadMenu = '<details class="menu"><summary class="btn btn-primary js-only">' . Ui::icon('upload') . 'Upload' . Ui::icon('chevron-down') . '</summary><div class="menu-list" role="menu">'
+        $uploadMenu = '<details class="menu"><summary class="btn btn-primary js-only">' . Ui::icon('upload') . 'Upload' . Ui::icon('chevron-down') . '</summary><div class="menu-list" role="menu" aria-label="Upload">'
             . '<label class="menu-item" role="menuitem">' . Ui::icon('file') . '<span>Upload files</span><input type="file" multiple class="upload-input file-input"></label>'
             . '<label class="menu-item" role="menuitem">' . Ui::icon('folder') . '<span>Upload a folder</span><input type="file" multiple webkitdirectory class="upload-input file-input"></label>'
             . '</div></details>';

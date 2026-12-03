@@ -99,7 +99,11 @@
     d.returnValue = '';
     var onClose = function () {
       d.removeEventListener('close', onClose);
-      if (opener && opener.focus && doc.contains(opener)) opener.focus();
+      // An item in a menu is hidden once the menu closes: return focus to the menu button.
+      var back = opener;
+      if (back && back.offsetParent === null) back = back.closest('details') ? $('summary', back.closest('details')) : null;
+      // After the browser's own focus restore, which can land on the hidden item.
+      setTimeout(function () { if (back && back.focus && doc.contains(back)) back.focus(); }, 0);
       done(d.returnValue === 'ok');
     };
     d.addEventListener('close', onClose);
@@ -210,6 +214,7 @@
       return;
     }
     if (e.key === 'Escape') {
+      if ($('dialog[open]')) return; // the dialog handles its own Escape
       if (doc.body.classList.contains('nav-open')) { setNav(false); return; }
       var open = openDetails();
       if (!open.length) return;
@@ -244,6 +249,7 @@
   });
 
   doc.addEventListener('click', function (e) {
+    if (closest(e.target, 'dialog')) return; // the confirm dialog: leave the menu that opened it alone
     closeAll(closest(e.target, 'details.menu, details.popover'));
     // A link or button in a menu closes the menu once used (form items submit as normal).
     var item = closest(e.target, 'details.menu [role="menuitem"]');
@@ -326,6 +332,13 @@
 
   function setNav(open) {
     doc.body.classList.toggle('nav-open', open);
+    // While the drawer is open the page behind it is out of reach, so Tab stays in the drawer.
+    var main = $('#main');
+    var top = $('.topbar');
+    if (main) main.inert = open;
+    if (top) top.inert = open;
+    var skip = $('.skip');
+    if (skip) skip.inert = open;
     var btn = $('[data-nav-open]');
     if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     var side = $('#sidebar');

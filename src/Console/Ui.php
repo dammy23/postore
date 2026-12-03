@@ -155,7 +155,7 @@ final class Ui
     public static function menu(string $summaryHtml, array $itemsHtml, string $label, string $summaryClass = 'btn btn-icon btn-ghost'): string
     {
         return '<details class="menu"><summary class="' . $summaryClass . '" aria-label="' . self::h($label) . '" title="' . self::h($label) . '">'
-            . $summaryHtml . '</summary><div class="menu-list" role="menu">' . implode('', $itemsHtml) . '</div></details>';
+            . $summaryHtml . '</summary><div class="menu-list" role="menu" aria-label="' . self::h($label) . '">' . implode('', $itemsHtml) . '</div></details>';
     }
 
     public static function menuLink(string $href, string $label, string $icon = '', bool $danger = false): string

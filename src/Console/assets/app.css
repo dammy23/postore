@@ -115,6 +115,8 @@ html:not(.js) .js-text { display: none; }
 /* -------------------------------------------------------------- app shell */
 .app { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
 .topbar { display: none; }
+.nav-close { display: none !important; }
+.js body.nav-open .nav-close { display: inline-flex !important; align-self: flex-start; }
 .sidebar {
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: var(--s5);
@@ -205,7 +207,7 @@ summary.btn::-webkit-details-marker { display: none; }
 
 /* ------------------------------------------------------------------ forms */
 .form { display: flex; flex-direction: column; gap: var(--s4); }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s4); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 360px)); gap: var(--s4); }
 .form-actions { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label, .label { font-weight: 500; font-size: var(--fs-sm); }
@@ -216,6 +218,7 @@ summary.btn::-webkit-details-marker { display: none; }
   transition: border-color .12s var(--ease), box-shadow .12s var(--ease);
 }
 textarea { min-height: 96px; resize: vertical; line-height: 1.45; }
+select { max-width: 360px; }
 textarea.mono { font-size: var(--fs-sm); }
 select {
   appearance: none; padding-right: 32px; cursor: pointer;
